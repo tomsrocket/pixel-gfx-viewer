@@ -1,0 +1,8 @@
+Ente
+Giraffe
+Kaktus
+Krake
+Pilz
+Vogel
+Dog
+Turtle

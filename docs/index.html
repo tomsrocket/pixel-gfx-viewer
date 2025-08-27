@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pixelbild-Assembler – dog.png</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarina&display=swap" rel="stylesheet">
+
+  <style>
+    body { 
+
+  --s: 120px; /* control the size*/
+  --c1: #e7525b;
+  --c2: #78dbf0;
+  
+  --_g: 80%,var(--c1) 25.4%,#0000 26%;
+  background:
+   radial-gradient(at 80% var(--_g)),
+   radial-gradient(at 20% var(--_g)),
+   conic-gradient(from -45deg at 50% 41%,var(--c1) 90deg,var(--c2) 0) 
+      calc(var(--s)/2) 0;
+  background-size: var(--s) var(--s);
+    }
+    #title {
+        font-family: 'Sarina', cursive;
+        font-size: 2em; 
+        color: white; 
+        text-shadow: 2px 2px 4px #000000;
+        margin-bottom: 20px;
+    }
+    #content {
+        margin:0; display:flex; 
+        flex-direction: column;
+        justify-content:center; align-items:center; height:100vh;
+    }
+    #nav { 
+        position:fixed; top:0; left:0; width:100%; background:rgba(0,0,0,0.5); padding:10px; text-align:center; z-index:10;
+    }
+    canvas { background:#000; display:block; border:10px solid black}
+    img { 
+        image-rendering: optimizeSpeed;             /* STOP SMOOTHING, GIVE ME SPEED  */
+        image-rendering: -moz-crisp-edges;          /* Firefox                        */
+        image-rendering: -o-crisp-edges;            /* Opera                          */
+        image-rendering: -webkit-optimize-contrast; /* Chrome (and eventually Safari) */
+        image-rendering: pixelated;                 /* Universal support since 2021   */
+        image-rendering: optimize-contrast;         /* CSS3 Proposed                  */
+        -ms-interpolation-mode: nearest-neighbor;   /* IE8+                           */
+
+    }   
+  </style>
+</head>
+<body>
+  <div id="nav"></div>
+  <div id="content">
+    <div id="title"></div>
+    <canvas id="view"></canvas>
+  </div>
+  <script>
+    const view = document.getElementById('view');
+    const ctx = view.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+
+    let particles = [];
+    let animId;
+    const SCALE = 15;
+    const OFFSET = 1; 
+    const easeBase = 0.06;
+
+    // init canvas
+      const off = document.createElement('canvas');
+      const octx = off.getContext('2d', { willReadFrequently: true });
+
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function hex(r,g,b){ return `#${[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('')}`; }
+
+    function animate() {
+      ctx.clearRect(0,0,view.width,view.height);
+      const t = easeBase;
+      let p = 0
+      for (p of particles){
+        p.x = lerp(p.x, p.tx, t);
+        p.y = lerp(p.y, p.ty, t);
+        ctx.fillStyle = p.c;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), SCALE, SCALE);
+      }
+      if (p && (Math.abs(p.x - p.tx) > 0.2 || Math.abs(p.y - p.ty) > 0.2))
+        animId = requestAnimationFrame(animate);
+    }
+
+    function buildParticlesFromImage(img, title) {
+      const titlediv = document.getElementById('title');
+      titlediv.innerText = title || '';
+      off.width = img.width; off.height = img.height;
+      octx.drawImage(img, 0, 0);
+      const { data, width, height } = octx.getImageData(0,0,off.width, off.height);
+
+      view.width = width * (SCALE+OFFSET);
+      view.height = height * (SCALE+OFFSET);
+
+      particles = [];
+      for (let y=0; y<height; y++){
+        for (let x=0; x<width; x++){
+          const idx = (y*width + x) * 4;
+          const a = data[idx+3];
+          if (a === 0) continue;
+          const r = data[idx], g = data[idx+1], b = data[idx+2];
+          const color = hex(r,g,b);
+          const tx = x * (SCALE+OFFSET);
+          const ty = y * (SCALE+OFFSET);
+          const sx = Math.random() * view.width;
+          const sy = Math.random() * view.height;
+          particles.push({ x: sx, y: sy, tx, ty, c: color });
+        }
+      }
+      animate();
+    }
+
+    fetch('filenames.txt')
+      .then(res => res.text())
+      .then(text => {
+        const files = text.split('\n').map(f => f.trim()).filter(f => f);
+        const navdiv = document.getElementById('nav');
+        files.forEach(element => {
+            
+            // append image to navdiv
+            const img = new Image();
+            img.src = "pixel-images/" + element;
+            img.style.width = "30px";
+            img.style.height = "30px";
+            img.style.margin = "5px";
+            img.style.cursor = "pointer";
+            img.onclick = () => {
+                const img2 = new Image();
+                img2.src = "pixel-images/" + element;
+                img2.onload = () => buildParticlesFromImage(img2, element);
+            };
+            navdiv.appendChild(img);
+            
+        });
+        const DATEINAME = files[Math.floor(Math.random() * files.length)];
+        const img = new Image();
+        img.src = "pixel-images/" + DATEINAME;
+        img.onload = () => buildParticlesFromImage(img, DATEINAME);
+      });
+  </script>
+</body>
+</html>
